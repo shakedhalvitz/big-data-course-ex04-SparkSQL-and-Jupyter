@@ -231,40 +231,51 @@ spark.sql("""
 ---
 
 
-## Question 5 (Custom Query): Top 15 speaking characters by line count
+## Question 5 (Custom Query): The "Yelling Index" - Who yells the most in ALL CAPS?
+
+To find out which characters (or groups) are the most "chaotic" in the script, this query calculates the percentage of speaking lines written entirely in uppercase letters (`ALL CAPS`), filtering to characters with at least 100 speaking lines.
 
 ```python
 spark.sql("""
-    SELECT raw_character_text, COUNT(*) AS line_count
+    SELECT
+        raw_character_text,
+        COUNT(*) AS total_lines,
+        SUM(CASE WHEN spoken_words = UPPER(spoken_words) AND spoken_words RLIKE '[A-Z]' THEN 1 ELSE 0 END) AS yelling_lines,
+        ROUND(
+            100.0 * SUM(CASE WHEN spoken_words = UPPER(spoken_words) AND spoken_words RLIKE '[A-Z]' THEN 1 ELSE 0 END) / COUNT(*),
+            2
+        ) AS yell_percentage
     FROM lines_table
     WHERE speaking_line = 'true'
       AND raw_character_text IS NOT NULL
+      AND spoken_words IS NOT NULL
     GROUP BY raw_character_text
-    ORDER BY line_count DESC
+    HAVING COUNT(*) >= 100
+    ORDER BY yell_percentage DESC
     LIMIT 15
 """).show(15, False)
 ```
 
 **Output:**
 ```text
-+----------------------+----------+
-|raw_character_text    |line_count|
-+----------------------+----------+
-|Homer Simpson         |27525     |
-|Marge Simpson         |13040     |
-|Bart Simpson          |12883     |
-|Lisa Simpson          |10608     |
-|C. Montgomery Burns   |3034      |
-|Moe Szyslak           |2759      |
-|Seymour Skinner       |2342      |
-|Ned Flanders          |2025      |
-|Grampa Simpson        |1789      |
-|Chief Wiggum          |1766      |
-|Milhouse Van Houten   |1735      |
-|Krusty the Clown      |1661      |
-|Lenny Leonard         |1137      |
-|Nelson Muntz          |1130      |
-|Apu Nahasapeemapetilon|972       |
-+----------------------+----------+
++---------------------------+-----------+-------------+---------------+
+|raw_character_text         |total_lines|yelling_lines|yell_percentage|
++---------------------------+-----------+-------------+---------------+
+|Kids                       |146        |17           |11.64          |
+|Crowd                      |198        |12           |6.06           |
+|Miss Hoover                |152        |7            |4.61           |
+|Todd Flanders              |175        |7            |4.00           |
+|Snake Jailbird             |230        |9            |3.91           |
+|Apu Nahasapeemapetilon     |972        |37           |3.81           |
+|Sideshow Bob               |513        |19           |3.70           |
+|Mona Simpson               |118        |4            |3.39           |
+|Gil Gunderson              |153        |5            |3.27           |
+|Groundskeeper Willie       |495        |16           |3.23           |
+|Barney Gumble              |553        |16           |2.89           |
+|Martin Prince              |382        |11           |2.88           |
+|Captain Horatio McCallister|140        |4            |2.86           |
+|Kearney Zzyzwicz           |257        |7            |2.72           |
+|Ralph Wiggum               |465        |12           |2.58           |
++---------------------------+-----------+-------------+---------------+
 ```
 
